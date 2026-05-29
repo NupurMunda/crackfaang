@@ -1,0 +1,1065 @@
+import { useState, useRef, useCallback } from "react";
+
+// ─── RULE ENGINE ─────────────────────────────────────────────────────────────
+
+function scoreProfile(data) {
+  let score = 0;
+  const flags = [];
+  const lc = parseInt(data.leetcode) || 0;
+  if (lc >= 500) { score += 30; flags.push("lc_strong"); }
+  else if (lc >= 300) { score += 20; flags.push("lc_mid"); }
+  else if (lc >= 100) { score += 10; flags.push("lc_weak"); }
+  else flags.push("lc_none");
+  const cgpa = parseFloat(data.cgpa) || 0;
+  if (cgpa >= 8.5) { score += 15; flags.push("cgpa_strong"); }
+  else if (cgpa >= 7.0) { score += 8; flags.push("cgpa_mid"); }
+  else flags.push("cgpa_weak");
+  if (data.role !== "professional") {
+    const internText = (data.internships || "").trim();
+    const internCount = internText ? internText.split(",").filter(s => s.trim()).length : 0;
+    if (internCount >= 2) { score += 20; flags.push("intern_strong"); }
+    else if (internCount >= 1) { score += 10; flags.push("intern_mid"); }
+    else flags.push("intern_none");
+  } else {
+    flags.push("intern_none");
+  }
+  if (data.paper === "yes") { score += 10; flags.push("paper_yes"); }
+  const yoe = parseInt(data.yoe) || 0;
+  if (data.role === "professional") {
+    if (yoe >= 3) { score += 25; flags.push("exp_senior"); }
+    else if (yoe >= 1) { score += 15; flags.push("exp_junior"); }
+    else flags.push("exp_fresher");
+    const productCos = ["google","microsoft","amazon","meta","apple","flipkart","razorpay","swiggy","zomato","groww","atlassian","adobe","oracle","salesforce","paytm","phonepe","cred","meesho","zepto","juspay","browserstack"];
+    if (productCos.some(c => data.company?.toLowerCase().includes(c))) { score += 10; flags.push("product_co"); }
+    else flags.push("non_product_co");
+  }
+
+  // ─── EXTENDED SCORING ───────────────────────────────────────────────────────
+  // College tier scoring: +10 pts for top tiers like IIT, NIT, BITS, IIIT
+  const col = (data.college || "").toLowerCase();
+  if (col.includes("iit") || col.includes("nit") || col.includes("bits") || col.includes("iiit")) {
+    score += 10;
+    flags.push("college_tier_top");
+  }
+
+  // Achievements scoring: +5 pts for programming contests, hackathons, etc.
+  const ach = (data.achievements || "").toLowerCase();
+  const achKeywords = ["icpc", "hackathon", "rank", "winner", "codeforces", "codechef", "award", "scholar"];
+  if (achKeywords.some(kw => ach.includes(kw))) {
+    score += 5;
+    flags.push("achievements_top");
+  }
+
+  // Internship quality (students only): +5 pts if internship was at a product company
+  if (data.role !== "professional") {
+    const productCos = ["google","microsoft","amazon","meta","apple","flipkart","razorpay","swiggy","zomato","groww","atlassian","adobe","oracle","salesforce","paytm","phonepe","cred","meesho","zepto","juspay","browserstack"];
+    const internLower = (data.internships || "").toLowerCase();
+    if (productCos.some(c => internLower.includes(c))) {
+      score += 5;
+      flags.push("intern_top_company");
+    }
+  }
+
+  return { score, flags };
+}
+
+function getReadinessLevel(score, role) {
+  if (role === "professional") {
+    if (score >= 70) return { level: "READY", color: "#00e5a0", label: "Interview Ready", months: "2–4 months" };
+    if (score >= 50) return { level: "CLOSE", color: "#f5c518", label: "Almost There", months: "5–8 months" };
+    if (score >= 30) return { level: "BUILDING", color: "#ff8c42", label: "Building Phase", months: "9–14 months" };
+    return { level: "START", color: "#e05252", label: "Starting Out", months: "15–24 months" };
+  }
+  if (score >= 60) return { level: "READY", color: "#00e5a0", label: "Interview Ready", months: "3–6 months" };
+  if (score >= 40) return { level: "CLOSE", color: "#f5c518", label: "Almost There", months: "6–10 months" };
+  if (score >= 20) return { level: "BUILDING", color: "#ff8c42", label: "Building Phase", months: "10–18 months" };
+  return { level: "START", color: "#e05252", label: "Foundation Needed", months: "18–30 months" };
+}
+
+function generateRoadmap(data, flags, readiness) {
+  const phases = [];
+  const lc = parseInt(data.leetcode) || 0;
+  const yoe = parseInt(data.yoe) || 0;
+  const isPro = data.role === "professional";
+  const cgpa = parseFloat(data.cgpa) || 0;
+
+  // ── DSA ──────────────────────────────────────────────────
+  let dsaStatus = "critical";
+  if (flags.includes("lc_strong")) dsaStatus = "polish";
+  else if (flags.includes("lc_mid")) dsaStatus = "accelerate";
+  else if (flags.includes("lc_weak")) dsaStatus = "build";
+
+  phases.push({
+    id: 1, title: "DSA & Problem Solving", icon: "⚡",
+    priority: flags.includes("lc_none") || flags.includes("lc_weak") ? "CRITICAL" : flags.includes("lc_mid") ? "HIGH" : "POLISH",
+    duration: dsaStatus === "polish" ? "1–2 months" : dsaStatus === "accelerate" ? "3–4 months" : "5–8 months",
+    steps: [
+      ...(flags.includes("lc_none") ? [
+        { text: "Start with Neetcode 150 — the most curated list for SWE interviews at FAANG", tag: "START" },
+        { text: "Topic order: Arrays → Strings → Hashmaps → Two Pointers → Sliding Window → Trees", tag: "ORDER" },
+        { text: "Solve 1 Easy + 1 Medium daily. Consistency beats marathon sessions every time.", tag: "HABIT" },
+      ] : []),
+      ...(flags.includes("lc_weak") ? [
+        { text: `You have ${lc} problems solved. For FAANG SWE roles, target 500. That's ${Math.max(0,500-lc)} more to go.`, tag: "GAP" },
+        { text: "Next focus: Trees, Graphs, BFS/DFS — appear in 60% of FAANG SWE coding rounds", tag: "FOCUS" },
+        { text: "Time yourself: 20 min for Medium, 35 min for Hard. Stop if over — study the solution.", tag: "SKILL" },
+      ] : []),
+      ...(flags.includes("lc_mid") ? [
+        { text: `${lc} solved — solid! Now do company-tagged problems on LeetCode for Google, Amazon, Microsoft`, tag: "TARGETED" },
+        { text: "Focus on Hard problems: DP, Backtracking, Advanced Graphs — most candidates skip these", tag: "LEVEL UP" },
+        { text: "Do timed mock contests on LeetCode every weekend to simulate real pressure", tag: "SIMULATE" },
+      ] : []),
+      ...(flags.includes("lc_strong") ? [
+        { text: `${lc} problems — excellent. Shift to quality over quantity now.`, tag: "QUALITY" },
+        { text: "Review every wrong answer with a written explanation — close pattern gaps", tag: "REVIEW" },
+        { text: "Do 2 timed mock coding sessions per week. Talking while solving is a separate skill.", tag: "MOCK" },
+      ] : []),
+      { text: "Explain your approach before you code — FAANG SWE interviewers score communication heavily", tag: "SOFT" },
+    ]
+  });
+
+  // ── PROJECTS ──────────────────────────────────────────────
+  const projectIdeas = [
+    { name: "Distributed Key-Value Store", why: "Shows systems thinking — directly aligned with Google/Amazon SWE work", stack: "Go / Java + Redis" },
+    { name: "Real-time Chat with WebSockets", why: "Tests concurrency and async understanding", stack: "Node.js + Socket.io + MongoDB" },
+    { name: "URL Shortener with Analytics Dashboard", why: "Classic system design problem made real — great interview talking point", stack: "Spring Boot + PostgreSQL + Redis" },
+    { name: "Rate Limiter Library (open source)", why: "Shows deep distributed systems understanding — publishable as OSS", stack: "Any language" },
+  ];
+  phases.push({
+    id: 2, title: "Projects & Portfolio", icon: "🛠",
+    priority: "HIGH", duration: "2–3 months",
+    steps: [
+      { text: "For FAANG SWE roles, aim for 3–4 strong backend projects with real engineering depth", tag: "TARGET" },
+      { text: "Every project needs: problem it solves, architecture decisions, and setup guide in README", tag: "DOCS" },
+      { text: "Add performance metrics: '10K req/sec', '40% latency reduction' — even if benchmarked locally", tag: "METRICS" },
+      { text: "Put everything on GitHub with a clean commit history — active engineering signals matter to recruiters", tag: "SUGGEST" },
+      { text: 'Build: "Distributed Key-Value Store" — Shows systems thinking aligned with Google/Amazon SWE work | Stack: Go / Java + Redis', tag: "SUGGEST" },
+      { text: 'Build: "Real-time Chat with WebSockets" — Tests concurrency and async understanding | Stack: Node.js + Socket.io + MongoDB', tag: "SUGGEST" },
+    ],
+    projectIdeas,
+  });
+
+  // ── SYSTEM DESIGN ─────────────────────────────────────────
+  phases.push({
+    id: 3, title: "System Design (LLD + HLD)", icon: "🏗",
+    priority: yoe >= 3 ? "CRITICAL" : "HIGH",
+    duration: "2–3 months parallel with DSA",
+    steps: [
+      { text: "LLD first: Design Parking Lot, BookMyShow, Snake & Ladder with SOLID principles", tag: "LLD" },
+      { text: "HLD order: URL Shortener → Instagram Feed → WhatsApp → Uber — build up complexity gradually", tag: "HLD" },
+      { text: "Master these concepts: Load Balancing, Caching (Redis), Message Queues (Kafka), DB Sharding", tag: "CONCEPTS" },
+      { text: "Read: Alex Xu's 'System Design Interview' Vol 1 — best single resource for FAANG SWE prep", tag: "RESOURCE" },
+      { text: "Practice explaining designs aloud in 45 min — same format as the actual FAANG design interview", tag: "PRACTICE" },
+      ...(yoe >= 3 ? [{ text: "At your experience level, System Design is weighted ~50% of your FAANG SWE interview score", tag: "CRITICAL" }] : []),
+    ]
+  });
+
+  // ── CS FUNDAMENTALS ───────────────────────────────────────
+  phases.push({
+    id: 4, title: "Core CS Fundamentals", icon: "📚",
+    priority: "MEDIUM", duration: "4–6 weeks, run parallel",
+    steps: [
+      { text: "OS: Processes vs Threads, Deadlocks, Virtual Memory, CPU Scheduling algorithms", tag: "OS" },
+      { text: "DBMS: Normalization, Indexing, Transactions, ACID properties, complex SQL queries", tag: "DBMS" },
+      { text: "Networks: TCP/UDP, HTTP/HTTPS, DNS, REST vs GraphQL, TLS handshake basics", tag: "NETWORKS" },
+      { text: "OOP: SOLID principles, Design Patterns — Factory, Observer, Singleton, Strategy", tag: "OOP" },
+      { text: "Concurrency: Mutex, Semaphore, Thread-safety, Race conditions — tested at FAANG SWE level", tag: "CONCURRENCY" },
+    ]
+  });
+
+  // ── OPEN SOURCE ───────────────────────────────────────────
+  if (!isPro || yoe < 2) {
+    phases.push({
+      id: 5, title: "Open Source Contributions", icon: "🌐",
+      priority: cgpa < 7.5 && !flags.includes("lc_strong") ? "HIGH" : "MEDIUM",
+      duration: "Ongoing — start after first project is stable",
+      steps: [
+        { text: "Filter GitHub by 'good first issue' + your primary language. Start immediately, don't overthink.", tag: "START" },
+        { text: "Target active mid-size projects — not abandoned repos, not Linux kernel", tag: "TARGET" },
+        { text: "Document on resume: 'Contributed to XYZ (12K⭐) — 3 PRs merged, reduced build time by 15%'", tag: "DOCS" },
+        { text: cgpa < 7.5 ? "OSS strongly compensates for lower CGPA — FAANG SWE recruiters notice real contributions" : "OSS adds credibility and initiative signal beyond coursework", tag: cgpa < 7.5 ? "IMPORTANT" : "BONUS" },
+        { text: "Good targets: popular npm packages, Apache projects, CNCF repos, VS Code extensions", tag: "IDEAS" },
+      ]
+    });
+  }
+
+  // ── JOB STRATEGY ─────────────────────────────────────────
+  const jobSteps = [];
+  if (!isPro) {
+    if (readiness.level === "START" || readiness.level === "BUILDING") {
+      jobSteps.push({ text: "Don't target FAANG SWE directly yet — get a product company SWE role as your bridge", tag: "STRATEGY" });
+      jobSteps.push({ text: "Bridge targets: Razorpay, Groww, Zepto, Juspay, BrowserStack — excellent SWE engineering culture", tag: "TARGETS" });
+      jobSteps.push({ text: "1–2 years at a product company fundamentally changes how you reason about real systems", tag: "WHY" });
+    } else {
+      jobSteps.push({ text: `You are at ${readiness.label} stage — estimated ${readiness.months} to be FAANG SWE-ready with focused prep`, tag: "TIMELINE" });
+    }
+    jobSteps.push({ text: "Apply for SWE internships aggressively — a FAANG internship converts to full-time PPO 60%+ of the time", tag: "INTERN" });
+  }
+  if (isPro && flags.includes("non_product_co")) {
+    jobSteps.push({ text: "Priority #1: Move to a product company SWE role first — service company → FAANG is a significantly harder jump", tag: "URGENT" });
+    jobSteps.push({ text: "SWE bridge targets: Adobe, Atlassian, Salesforce India, Oracle — solid stepping stones to FAANG", tag: "BRIDGE" });
+  }
+  if (isPro && flags.includes("product_co")) {
+    jobSteps.push({ text: `You're already at a product company — great foundation. Your ${yoe} YOE is a real asset. Start FAANG apps once DSA + System Design are solid.`, tag: "TIMELINE" });
+  }
+  jobSteps.push({ text: "Never cold-ask for a referral. Engage genuinely with FAANG SWEs for 3–4 weeks, then ask for a 15-min coffee chat. Impressions lead to referrals.", tag: "SMART" });
+  jobSteps.push({ text: "Apply directly on company careers pages in parallel — don't rely only on referrals", tag: "APPLY" });
+
+  phases.push({
+    id: phases.length + 1, title: "Job Search Strategy", icon: "🎯",
+    priority: readiness.level === "READY" ? "CRITICAL" : "LOW",
+    duration: readiness.level === "READY" ? "Start now" : "Plan for later — build skills first",
+    steps: jobSteps,
+  });
+
+  // ── MOCK INTERVIEWS ───────────────────────────────────────
+  phases.push({
+    id: phases.length + 1, title: "Mock Interviews", icon: "🎤",
+    priority: readiness.level === "READY" || readiness.level === "CLOSE" ? "CRITICAL" : "MEDIUM",
+    duration: "Intensive 4–6 weeks before applying",
+    steps: [
+      { text: "Do 30+ mocks minimum. Talking while solving is completely different from silent LeetCode.", tag: "VOLUME" },
+      { text: "Platforms: Pramp (free), Interviewing.io, or find a prep buddy from your network", tag: "PLATFORM" },
+      { text: "Record yourself. Watch back. Catch filler words, long pauses, weak explanations.", tag: "REVIEW" },
+      { text: "After each mock: write what went wrong → fix it before the next session. Iterate.", tag: "ITERATE" },
+      { text: "Connect with FAANG SWEs on LinkedIn for mock interviews — many say yes if asked respectfully", tag: "NETWORK" },
+    ]
+  });
+
+  return phases;
+}
+
+// ─── RESUME PARSER ────────────────────────────────────────────────────────────
+
+async function parseResumeWithGemini(base64Data, mediaType) {
+  const response = await fetch("/api/parse-resume", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      base64Data,
+      mediaType,
+    }),
+  });
+  if (!response.ok) {
+    const errorBody = await response.json().catch(() => ({}));
+    throw new Error(errorBody.error || "Failed to parse resume with Gemini");
+  }
+  return await response.json();
+}
+
+// ─── PDF DOWNLOAD ─────────────────────────────────────────────────────────────
+
+function downloadPDF(data, result) {
+  const { readiness, phases } = result;
+  const isPro = data.role === "professional";
+  const maxScore = isPro ? 105 : 95;
+  const pct = Math.min(100, Math.round((result.score / maxScore) * 100));
+
+  const priorityColors = {
+    CRITICAL: "#dc2626", HIGH: "#ea580c", MEDIUM: "#ca8a04", POLISH: "#16a34a", LOW: "#7c3aed"
+  };
+
+  const phaseHTML = phases.map((ph, i) => `
+    <div class="phase">
+      <div class="phase-header">
+        <span class="phase-icon">${ph.icon}</span>
+        <div class="phase-title-wrap">
+          <span class="phase-title">Phase ${i+1}: ${ph.title}</span>
+          <span class="priority-badge" style="background:${(priorityColors[ph.priority]||"#555")}22;color:${priorityColors[ph.priority]||"#555"};border:1px solid ${priorityColors[ph.priority]||"#555"}55">${ph.priority}</span>
+        </div>
+        <span class="phase-duration">⏱ ${ph.duration}</span>
+      </div>
+      <div class="phase-steps">
+        ${ph.steps.map(s => `
+          <div class="step">
+            <span class="step-arrow">›</span>
+            <span class="step-tag">${s.tag}</span>
+            <span class="step-text">${s.text}</span>
+          </div>
+        `).join("")}
+        ${ph.projectIdeas ? `
+          <div class="projects-section">
+            <div class="projects-label">SUGGESTED PROJECTS</div>
+            ${ph.projectIdeas.map(p => `
+              <div class="project-card">
+                <div class="project-name">${p.name}</div>
+                <div class="project-why">${p.why}</div>
+                <div class="project-stack">Stack: ${p.stack}</div>
+              </div>
+            `).join("")}
+          </div>
+        ` : ""}
+      </div>
+    </div>
+  `).join("");
+
+  const html = `<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>FAANG SWE Roadmap — ${data.college || "My Roadmap"}</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: 'Segoe UI', Arial, sans-serif; background: #fff; color: #1a1a2e; font-size: 13px; line-height: 1.5; }
+  .page { max-width: 780px; margin: 0 auto; padding: 36px 40px; }
+
+  /* Header */
+  .header { border-bottom: 3px solid #7c6dfa; padding-bottom: 20px; margin-bottom: 24px; display: flex; justify-content: space-between; align-items: flex-end; }
+  .header-left h1 { font-size: 22px; font-weight: 800; color: #1a1a2e; }
+  .header-left .sub { font-size: 11px; color: #7c6dfa; letter-spacing: 0.12em; text-transform: uppercase; margin-top: 3px; }
+  .header-right { text-align: right; font-size: 11px; color: #888; }
+
+  /* Profile card */
+  .profile-card { background: #f8f7ff; border: 1.5px solid #e0dcff; border-radius: 10px; padding: 18px 20px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; }
+  .profile-left h2 { font-size: 20px; font-weight: 800; margin-bottom: 3px; }
+  .profile-left p { font-size: 12px; color: #555; }
+  .profile-right { text-align: right; }
+  .score-num { font-size: 40px; font-weight: 800; line-height: 1; }
+  .score-label { font-size: 10px; color: #888; }
+  .timeline { font-size: 11px; font-weight: 600; margin-top: 3px; }
+  .progress-bar-bg { background: #e8e4ff; border-radius: 4px; height: 6px; margin-top: 12px; }
+  .progress-bar-fill { height: 6px; border-radius: 4px; }
+
+  /* Stats */
+  .stats { display: flex; gap: 12px; margin-bottom: 20px; }
+  .stat { flex: 1; background: #f8f7ff; border: 1px solid #e0dcff; border-radius: 8px; padding: 10px 12px; text-align: center; }
+  .stat-val { font-size: 20px; font-weight: 800; color: #1a1a2e; }
+  .stat-label { font-size: 10px; color: #888; }
+  .stat-unit { font-size: 10px; color: #7c6dfa; }
+
+  /* SWE note */
+  .swe-note { background: #f0eeff; border: 1px solid #c4b8ff; border-radius: 8px; padding: 10px 14px; margin-bottom: 20px; font-size: 12px; color: #4a3f8a; }
+
+  /* Phases */
+  .section-label { font-size: 10px; letter-spacing: 0.15em; color: #888; text-transform: uppercase; margin-bottom: 10px; font-weight: 700; }
+  .phase { border: 1px solid #e0dcff; border-radius: 8px; margin-bottom: 12px; overflow: hidden; break-inside: avoid; }
+  .phase-header { background: #f4f2ff; padding: 11px 14px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .phase-icon { font-size: 16px; }
+  .phase-title-wrap { display: flex; align-items: center; gap: 8px; flex: 1; }
+  .phase-title { font-weight: 700; font-size: 13px; color: #1a1a2e; }
+  .priority-badge { font-size: 8px; font-weight: 800; letter-spacing: 0.15em; padding: 2px 6px; border-radius: 3px; }
+  .phase-duration { font-size: 10px; color: #888; width: 100%; margin-top: 2px; padding-left: 26px; }
+  .phase-steps { padding: 12px 14px; display: flex; flex-direction: column; gap: 7px; }
+  .step { display: flex; align-items: flex-start; gap: 7px; }
+  .step-arrow { color: #7c6dfa; font-size: 14px; flex-shrink: 0; margin-top: -1px; }
+  .step-tag { font-size: 8px; font-weight: 700; letter-spacing: 0.08em; padding: 2px 5px; border-radius: 3px; background: #f0eeff; color: #7c6dfa; border: 1px solid #c4b8ff; white-space: nowrap; flex-shrink: 0; margin-top: 1px; }
+  .step-text { font-size: 11.5px; color: #333; line-height: 1.5; }
+
+  /* Projects */
+  .projects-section { margin-top: 10px; border-top: 1px dashed #e0dcff; padding-top: 10px; }
+  .projects-label { font-size: 9px; letter-spacing: 0.12em; color: #888; margin-bottom: 7px; font-weight: 700; }
+  .project-card { background: #faf9ff; border: 1px solid #e8e4ff; border-radius: 6px; padding: 8px 10px; margin-bottom: 6px; }
+  .project-name { font-weight: 700; font-size: 11px; color: #1a1a2e; }
+  .project-why { font-size: 10px; color: #666; margin-top: 2px; }
+  .project-stack { font-size: 10px; color: #7c6dfa; margin-top: 3px; font-family: monospace; }
+
+  /* Footer */
+  .footer { border-top: 1px solid #e0dcff; margin-top: 24px; padding-top: 14px; text-align: center; font-size: 11px; color: #888; }
+  .footer strong { color: #7c6dfa; }
+
+  @media print {
+    body { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+    .page { padding: 20px 24px; }
+    .phase { break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <div class="header">
+    <div class="header-left">
+      <h1>Tier 3 → FAANG · SWE Roadmap</h1>
+      <div class="sub">Software Engineer Roles · Personalized Plan</div>
+    </div>
+    <div class="header-right">
+      Generated by Nupur's FAANG Guide<br>
+      SDE2 @ Microsoft · NIT Uttarakhand → Amazon → Microsoft
+    </div>
+  </div>
+
+  <div class="profile-card">
+    <div class="profile-left">
+      <h2 style="color:${readiness.color}">${readiness.label}</h2>
+      <p>${isPro ? `${data.company || "Working Professional"} · ${data.yoe || "?"} YOE` : `${data.college || "Student"}`}</p>
+      <p style="margin-top:4px">Target: <strong style="color:${readiness.color}">FAANG SWE roles</strong></p>
+    </div>
+    <div class="profile-right">
+      <div class="score-num" style="color:${readiness.color}">${pct}</div>
+      <div class="score-label">/ 100 profile score</div>
+      <div class="timeline" style="color:${readiness.color}">${readiness.months} to ready</div>
+    </div>
+  </div>
+  <div class="progress-bar-bg"><div class="progress-bar-fill" style="width:${pct}%;background:${readiness.color}"></div></div>
+  <div style="height:16px"></div>
+
+  <div class="stats">
+    <div class="stat"><div class="stat-val">${data.leetcode||"0"}</div><div class="stat-label">LeetCode</div><div class="stat-unit">solved</div></div>
+    <div class="stat"><div class="stat-val">${isPro ? (data.yoe||"0")+"yr" : (data.internships ? "✓" : "—")}</div><div class="stat-label">${isPro ? "Experience" : "Internships"}</div><div class="stat-unit">${isPro ? (data.company||"professional") : (data.internships||"none yet")}</div></div>
+    <div class="stat"><div class="stat-val">${data.cgpa||"—"}</div><div class="stat-label">CGPA</div><div class="stat-unit">out of 10</div></div>
+  </div>
+
+  <div class="swe-note">
+    💡 This roadmap is specifically for <strong>Software Engineer (SWE) roles</strong> — covering DSA, system design, and backend engineering. Not for PM, data science, or design tracks.
+  </div>
+
+  <div class="section-label">Your Roadmap — ${phases.length} Phases</div>
+  ${phaseHTML}
+
+  <div class="footer">
+    Built by <strong>Nupur</strong> · SDE2 @ Microsoft · NIT Uttarakhand → Amazon → Microsoft<br>
+    <span style="font-size:10px">This is the path I took. You can do it too.</span><br><br>
+    <span style="font-size:11px;color:#7c6dfa">Want 1:1 mentorship, resume reviews, or mock interviews?</span><br>
+    <a href="https://topmate.io/nupurmunda" style="color:#7c6dfa;font-weight:700;font-size:12px">topmate.io/nupurmunda</a>
+  </div>
+
+</div>
+</body>
+</html>`;
+
+  const blob = new Blob([html], { type: "text/html" });
+  const url = URL.createObjectURL(blob);
+  const win = window.open(url, "_blank");
+  if (win) {
+    win.onload = () => {
+      setTimeout(() => { win.print(); }, 400);
+    };
+  }
+}
+
+// ─── DESIGN TOKENS ────────────────────────────────────────────────────────────
+
+const C = {
+  bg: "#08080f", card: "#0f0f1a", border: "#1a1a2e",
+  accent: "#7c6dfa", accentDim: "#7c6dfa18",
+  text: "#eaeaf5", muted: "#636380",
+};
+
+const TAG_COLORS = {
+  START:"#00e5a0",ORDER:"#00c2ff",HABIT:"#00e5a0",GAP:"#ff4757",
+  FOCUS:"#00c2ff",SKILL:"#f5c518","LEVEL UP":"#f5c518",SIMULATE:"#ff8c42",
+  TARGETED:"#9d8dff",QUALITY:"#00e5a0",REVIEW:"#f5c518",MOCK:"#ff8c42",
+  SOFT:"#c3a6ff",SUGGEST:"#9d8dff",DOCS:"#c3a6ff",
+  METRICS:"#ffd6a5",URGENT:"#ff4757",LLD:"#ff8c42",
+  HLD:"#00c2ff",CONCEPTS:"#f5c518",RESOURCE:"#a8e6cf",PRACTICE:"#9d8dff",
+  CRITICAL:"#ff4757",OS:"#ffd6a5",DBMS:"#a8e6cf",NETWORKS:"#9d8dff",
+  OOP:"#c3a6ff",CONCURRENCY:"#ff4757",TARGET:"#f5c518",IMPORTANT:"#ff8c42",
+  BONUS:"#00e5a0",IDEAS:"#c3a6ff",STRATEGY:"#00c2ff",TARGETS:"#00e5a0",
+  WHY:"#c3a6ff",INTERN:"#ffd6a5",TIMELINE:"#00e5a0",
+  NETWORK:"#9d8dff",SMART:"#f5c518",APPLY:"#00e5a0",BRIDGE:"#ff8c42",
+  VOLUME:"#ff4757",PLATFORM:"#9d8dff",ITERATE:"#00e5a0",
+};
+
+function Tag({ label }) {
+  const color = TAG_COLORS[label] || "#636380";
+  return (
+    <span style={{
+      fontSize:"9px",fontWeight:700,letterSpacing:"0.1em",padding:"2px 6px",
+      borderRadius:"3px",flexShrink:0,background:color+"18",color,
+      border:`1px solid ${color}35`,whiteSpace:"nowrap",fontFamily:"'JetBrains Mono',monospace",
+    }}>{label}</span>
+  );
+}
+
+function PBadge({ p }) {
+  const m = { CRITICAL:"#ff4757",HIGH:"#ff8c42",MEDIUM:"#f5c518",POLISH:"#00e5a0",LOW:"#7c6dfa" };
+  const c = m[p] || "#636380";
+  return (
+    <span style={{
+      fontSize:"8px",fontWeight:800,letterSpacing:"0.18em",padding:"2px 7px",
+      borderRadius:"2px",background:c+"18",color:c,border:`1px solid ${c}55`,
+      fontFamily:"'JetBrains Mono',monospace",
+    }}>{p}</span>
+  );
+}
+
+function PhaseCard({ phase, index }) {
+  const [open, setOpen] = useState(true);
+  return (
+    <div style={{background:C.card,border:`1px solid ${C.border}`,borderRadius:"10px",overflow:"hidden"}}>
+      <div onClick={()=>setOpen(o=>!o)} style={{
+        display:"flex",alignItems:"center",gap:"12px",padding:"14px 18px",cursor:"pointer",
+        background:open?"#12121f":"transparent",borderBottom:open?`1px solid ${C.border}`:"none",
+      }}>
+        <span style={{fontSize:"18px",flexShrink:0}}>{phase.icon}</span>
+        <div style={{flex:1,minWidth:0}}>
+          <div style={{display:"flex",alignItems:"center",gap:"8px",flexWrap:"wrap",marginBottom:"3px"}}>
+            <span style={{fontWeight:700,fontSize:"14px",color:C.text}}>Phase {index+1}: {phase.title}</span>
+            <PBadge p={phase.priority} />
+          </div>
+          <div style={{fontSize:"11px",color:C.muted}}>⏱ {phase.duration}</div>
+        </div>
+        <span style={{color:C.muted,fontSize:"11px",flexShrink:0}}>{open?"▲":"▼"}</span>
+      </div>
+      {open && (
+        <div style={{padding:"14px 18px",display:"flex",flexDirection:"column",gap:"9px"}}>
+          {phase.steps.map((s,i) => (
+            <div key={i} style={{display:"flex",alignItems:"flex-start",gap:"8px"}}>
+              <span style={{color:C.accent,fontSize:"13px",flexShrink:0,marginTop:"1px"}}>›</span>
+              <Tag label={s.tag} />
+              <span style={{fontSize:"12px",color:"#bbbbd0",lineHeight:1.55}}>{s.text}</span>
+            </div>
+          ))}
+          {phase.projectIdeas && (
+            <div style={{marginTop:"6px"}}>
+              <div style={{fontSize:"10px",color:C.muted,letterSpacing:"0.12em",marginBottom:"8px",fontFamily:"'JetBrains Mono',monospace"}}>SUGGESTED SWE PROJECTS</div>
+              <div style={{display:"flex",flexDirection:"column",gap:"7px"}}>
+                {phase.projectIdeas.map((p,i) => (
+                  <div key={i} style={{background:"#0a0a15",border:`1px solid ${C.border}`,borderRadius:"7px",padding:"9px 13px"}}>
+                    <div style={{fontWeight:700,fontSize:"12px",color:C.text}}>{p.name}</div>
+                    <div style={{fontSize:"11px",color:C.muted,marginTop:"2px"}}>{p.why}</div>
+                    <div style={{fontSize:"10px",color:C.accent,marginTop:"3px",fontFamily:"'JetBrains Mono',monospace"}}>Stack: {p.stack}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Field({ label, value, onChange, placeholder, type="text", note }) {
+  const [focused, setFocused] = useState(false);
+  return (
+    <div style={{display:"flex",flexDirection:"column",gap:"5px"}}>
+      <label style={{fontSize:"10px",fontWeight:700,color:C.muted,letterSpacing:"0.12em",fontFamily:"'JetBrains Mono',monospace"}}>{label}</label>
+      <input type={type} value={value} onChange={e=>onChange(e.target.value)} placeholder={placeholder}
+        onFocus={()=>setFocused(true)} onBlur={()=>setFocused(false)}
+        style={{
+          background:"#0a0a15",border:`1px solid ${focused?C.accent:C.border}`,borderRadius:"7px",
+          padding:"9px 13px",color:C.text,fontSize:"13px",outline:"none",
+          fontFamily:"'Space Grotesk',sans-serif",transition:"border-color 0.18s",
+          width:"100%",boxSizing:"border-box",
+        }}
+      />
+      {note && <div style={{fontSize:"10px",color:C.muted}}>{note}</div>}
+    </div>
+  );
+}
+
+function Sel({ label, value, onChange, options }) {
+  return (
+    <div style={{display:"flex",flexDirection:"column",gap:"5px"}}>
+      <label style={{fontSize:"10px",fontWeight:700,color:C.muted,letterSpacing:"0.12em",fontFamily:"'JetBrains Mono',monospace"}}>{label}</label>
+      <select value={value} onChange={e=>onChange(e.target.value)}
+        style={{
+          background:"#0a0a15",border:`1px solid ${C.border}`,borderRadius:"7px",
+          padding:"9px 13px",color:C.text,fontSize:"13px",outline:"none",
+          fontFamily:"'Space Grotesk',sans-serif",cursor:"pointer",width:"100%",boxSizing:"border-box",
+        }}>
+        {options.map(o=><option key={o.value} value={o.value} style={{background:"#0a0a15"}}>{o.label}</option>)}
+      </select>
+    </div>
+  );
+}
+
+function ResumeUpload({ onParsed }) {
+  const [state, setState] = useState("idle");
+  const [fileName, setFileName] = useState("");
+  const fileRef = useRef();
+
+  const [isLimitReached, setIsLimitReached] = useState(() => {
+    try {
+      const lastParse = localStorage.getItem("last_resume_parse_time");
+      if (lastParse) {
+        const diff = Date.now() - parseInt(lastParse, 10);
+        return diff < 24 * 60 * 60 * 1000;
+      }
+    } catch (e) {
+      console.error(e);
+    }
+    return false;
+  });
+
+  async function handleFile(file) {
+    if (!file || isLimitReached) return;
+    setFileName(file.name);
+    setState("parsing");
+    try {
+      const base64 = await new Promise((res, rej) => {
+        const r = new FileReader();
+        r.onload = () => res(r.result.split(",")[1]);
+        r.onerror = () => rej();
+        r.readAsDataURL(file);
+      });
+      const mediaType = file.type === "application/pdf" ? "application/pdf" : "image/jpeg";
+      const parsed = await parseResumeWithGemini(base64, mediaType);
+      
+      try {
+        localStorage.setItem("last_resume_parse_time", Date.now().toString());
+        setIsLimitReached(true);
+      } catch (e) {
+        console.error(e);
+      }
+
+      setState("done");
+      onParsed(parsed);
+    } catch { setState("error"); }
+  }
+
+  const ui = isLimitReached ? {
+    icon: "🚫",
+    text: "Daily limit reached (1 scan/day)",
+    sub: "Free daily scan used · Please enter details manually below",
+    color: "#ff8c42"
+  } : {
+    idle:    { icon:"📄", text:"Upload resume to auto-fill fields", sub:"PDF or image · optional", color:C.muted },
+    parsing: { icon:"⏳", text:"Reading your resume...", sub:"Gemini is extracting your details", color:C.accent },
+    done:    { icon:"✅", text:`Prefilled from ${fileName}`, sub:"Review and edit any field below", color:"#00e5a0" },
+    error:   { icon:"⚠️", text:"Couldn't parse resume", sub:"Fill the form manually below", color:"#ff8c42" },
+  }[state];
+
+  const isDisabled = isLimitReached || state === "parsing";
+
+  return (
+    <div
+      onClick={()=>!isDisabled&&fileRef.current?.click()}
+      onDragOver={e=>e.preventDefault()}
+      onDrop={e=>{e.preventDefault();if(!isDisabled){handleFile(e.dataTransfer.files[0]);}}}
+      style={{
+        border:`1.5px dashed ${isLimitReached?"#ff8c4233":state==="done"?"#00e5a040":state==="parsing"?C.accent+"55":C.border}`,
+        borderRadius:"10px",padding:"18px 20px",cursor:isDisabled?"default":"pointer",
+        background:isLimitReached?"#ff8c4205":state==="done"?"#00e5a006":state==="parsing"?C.accentDim:"#0a0a15",
+        transition:"all 0.2s",textAlign:"center",
+        display:"flex",flexDirection:"column",alignItems:"center",gap:"4px",
+        opacity:isLimitReached?0.8:1,
+      }}>
+      {!isLimitReached && (
+        <input ref={fileRef} type="file" accept=".pdf,image/*"
+          style={{display:"none"}} onChange={e=>handleFile(e.target.files[0])} />
+      )}
+      <span style={{fontSize:"22px"}}>{ui.icon}</span>
+      <span style={{fontSize:"13px",fontWeight:600,color:ui.color}}>{ui.text}</span>
+      <span style={{fontSize:"11px",color:C.muted}}>{ui.sub}</span>
+      {state==="idle" && !isLimitReached && (
+        <span style={{marginTop:"6px",fontSize:"10px",letterSpacing:"0.1em",color:C.accent,
+          fontFamily:"'JetBrains Mono',monospace",background:C.accentDim,padding:"3px 10px",borderRadius:"4px"}}>
+          CLICK OR DRAG & DROP
+        </span>
+      )}
+    </div>
+  );
+}
+
+// ─── MAIN ─────────────────────────────────────────────────────────────────────
+
+const EMPTY = {
+  role:"student",college:"",year:"",cgpa:"",
+  internships:"",paper:"no",achievements:"",leetcode:"",
+  company:"",yoe:"",pastCompanies:"",
+};
+
+export default function App() {
+  const [isGenLimitReached, setIsGenLimitReached] = useState(() => {
+    try {
+      const lastGen = localStorage.getItem("last_roadmap_generation_time");
+      if (lastGen) {
+        const diff = Date.now() - parseInt(lastGen, 10);
+        return diff < 24 * 60 * 60 * 1000;
+      }
+    } catch (e) {
+      console.error(e);
+    }
+    return false;
+  });
+
+  const [screen, setScreen] = useState(() => {
+    try {
+      const lastGen = localStorage.getItem("last_roadmap_generation_time");
+      if (lastGen) {
+        const diff = Date.now() - parseInt(lastGen, 10);
+        if (diff < 24 * 60 * 60 * 1000) {
+          const savedResult = localStorage.getItem("saved_roadmap_result");
+          if (savedResult) {
+            return "result";
+          }
+        }
+      }
+    } catch (e) {
+      console.error(e);
+    }
+    return "form";
+  });
+
+  const [data, setData] = useState(() => {
+    try {
+      const savedData = localStorage.getItem("saved_roadmap_data");
+      if (savedData) {
+        return JSON.parse(savedData);
+      }
+    } catch (e) {
+      console.error(e);
+    }
+    return {...EMPTY};
+  });
+
+  const [result, setResult] = useState(() => {
+    try {
+      const lastGen = localStorage.getItem("last_roadmap_generation_time");
+      if (lastGen) {
+        const diff = Date.now() - parseInt(lastGen, 10);
+        if (diff < 24 * 60 * 60 * 1000) {
+          const savedResult = localStorage.getItem("saved_roadmap_result");
+          if (savedResult) {
+            return JSON.parse(savedResult);
+          }
+        }
+      }
+    } catch (e) {
+      console.error(e);
+    }
+    return null;
+  });
+
+  const [downloading, setDownloading] = useState(false);
+
+  const set = k => v => setData(d=>({...d,[k]:v}));
+  const isPro = data.role === "professional";
+
+  function generate() {
+    if (isGenLimitReached) return;
+    const { score, flags } = scoreProfile(data);
+    const readiness = getReadinessLevel(score, data.role);
+    const phases = generateRoadmap(data, flags, readiness);
+    const resValue = { score, flags, readiness, phases };
+    setResult(resValue);
+    setScreen("result");
+
+    try {
+      localStorage.setItem("last_roadmap_generation_time", Date.now().toString());
+      localStorage.setItem("saved_roadmap_data", JSON.stringify(data));
+      localStorage.setItem("saved_roadmap_result", JSON.stringify(resValue));
+      setIsGenLimitReached(true);
+    } catch (e) {
+      console.error(e);
+    }
+  }
+
+  function handleParsed(parsed) {
+    setData(d => ({
+      ...d,
+      college: parsed.college || d.college,
+      cgpa: parsed.cgpa || d.cgpa,
+      leetcode: parsed.leetcode || d.leetcode,
+      internships: parsed.internships || d.internships,
+      paper: parsed.paper || d.paper,
+      achievements: parsed.achievements || d.achievements,
+      company: parsed.company || d.company,
+      yoe: parsed.yoe || d.yoe,
+      pastCompanies: parsed.pastCompanies || d.pastCompanies,
+      role: (parsed.company || parsed.yoe) ? "professional" : d.role,
+    }));
+  }
+
+  function handleDownload() {
+    setDownloading(true);
+    try { downloadPDF(data, result); }
+    finally { setTimeout(()=>setDownloading(false), 1000); }
+  }
+
+  const canSubmit = data.college && data.cgpa;
+  const fonts = <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet" />;
+
+  const TopBar = ({ showEdit }) => (
+    <div style={{
+      background:"#0a0a14",borderBottom:`1px solid ${C.border}`,
+      padding:"13px 20px",display:"flex",alignItems:"center",justifyContent:"space-between",
+      position:"sticky",top:0,zIndex:10,
+    }}>
+      <div style={{display:"flex",alignItems:"center",gap:"12px"}}>
+        {showEdit && (
+          <button onClick={()=>setScreen("form")} style={{
+            background:"none",border:`1px solid ${C.border}`,borderRadius:"6px",
+            padding:"5px 12px",color:C.muted,fontSize:"12px",cursor:"pointer",
+            fontFamily:"'Space Grotesk',sans-serif",
+          }}>← Edit</button>
+        )}
+        <div>
+          <div style={{fontWeight:800,fontSize:"15px",color:C.text}}>Tier 3 → FAANG</div>
+          <div style={{fontSize:"10px",color:C.accent,fontFamily:"'JetBrains Mono',monospace",letterSpacing:"0.1em"}}>SWE ROADMAP · SOFTWARE ENGINEER ROLES</div>
+        </div>
+      </div>
+      <div style={{fontSize:"10px",color:C.muted,background:"#15151f",border:`1px solid ${C.border}`,
+        borderRadius:"6px",padding:"4px 10px",fontFamily:"'JetBrains Mono',monospace"}}>
+        by Nupur · SDE2 @ MSFT
+      </div>
+    </div>
+  );
+
+  // ── FORM ──────────────────────────────────────────────────
+  if (screen === "form") return (
+    <div style={{minHeight:"100vh",background:C.bg,fontFamily:"'Space Grotesk',sans-serif"}}>
+      {fonts}
+      <TopBar showEdit={false} />
+      <div style={{maxWidth:"560px",margin:"0 auto",padding:"24px 16px 60px"}}>
+
+        <div style={{textAlign:"center",marginBottom:"28px"}}>
+          <h1 style={{fontSize:"clamp(20px,5vw,28px)",fontWeight:800,color:C.text,margin:"0 0 8px",lineHeight:1.2}}>
+            Your personalized SWE roadmap<br/>
+            <span style={{color:C.accent}}>to Google, Microsoft, Amazon & more</span>
+          </h1>
+          <p style={{color:C.muted,fontSize:"13px",maxWidth:"400px",margin:"0 auto",lineHeight:1.6}}>
+            For <strong style={{color:C.text}}>Software Engineer roles only</strong> — not PM, not data science, not design.
+          </p>
+        </div>
+
+        {isGenLimitReached && localStorage.getItem("saved_roadmap_result") && (
+          <div style={{
+            background: C.accentDim, border: `1.5px solid ${C.accent}44`,
+            borderRadius: "10px", padding: "12px 16px", marginBottom: "20px",
+            display: "flex", justifyContent: "space-between", alignItems: "center", gap: "10px"
+          }}>
+            <div style={{fontSize: "12.5px", color: C.text, lineHeight: 1.4}}>
+              🔒 You have created a roadmap today. You can still view or download it!
+            </div>
+            <button onClick={() => {
+              const saved = localStorage.getItem("saved_roadmap_result");
+              if (saved) {
+                setResult(JSON.parse(saved));
+                setScreen("result");
+              }
+            }} style={{
+              background: C.accent, color: "#fff", border: "none", borderRadius: "6px",
+              padding: "7px 14px", fontSize: "11px", fontWeight: 700, cursor: "pointer",
+              fontFamily: "'Space Grotesk', sans-serif", whiteSpace: "nowrap"
+            }}>
+              View Saved Roadmap →
+            </button>
+          </div>
+        )}
+
+        <div style={{marginBottom:"24px"}}>
+          <div style={{fontSize:"10px",color:C.muted,letterSpacing:"0.12em",fontFamily:"'JetBrains Mono',monospace",marginBottom:"8px"}}>
+            STEP 1 — OPTIONAL: UPLOAD RESUME TO AUTO-FILL
+          </div>
+          <ResumeUpload onParsed={handleParsed} />
+        </div>
+
+        <div>
+          <div style={{fontSize:"10px",color:C.muted,letterSpacing:"0.12em",fontFamily:"'JetBrains Mono',monospace",marginBottom:"12px"}}>
+            STEP 2 — YOUR PROFILE
+          </div>
+
+          {/* Role toggle */}
+          <div style={{marginBottom:"14px"}}>
+            <div style={{fontSize:"10px",fontWeight:700,color:C.muted,letterSpacing:"0.12em",fontFamily:"'JetBrains Mono',monospace",marginBottom:"7px"}}>I AM A</div>
+            <div style={{display:"flex",gap:"8px"}}>
+              {[{val:"student",label:"🎓 Student"},{val:"professional",label:"💼 Working Professional"}].map(opt=>(
+                <button key={opt.val} onClick={()=>set("role")(opt.val)} style={{
+                  flex:1,padding:"9px 12px",borderRadius:"7px",cursor:"pointer",
+                  fontFamily:"'Space Grotesk',sans-serif",fontWeight:600,fontSize:"12px",
+                  border:`1px solid ${data.role===opt.val?C.accent:C.border}`,
+                  background:data.role===opt.val?C.accentDim:"#0a0a15",
+                  color:data.role===opt.val?C.accent:C.muted,transition:"all 0.15s",
+                }}>{opt.label}</button>
+              ))}
+            </div>
+          </div>
+
+          <div style={{display:"flex",flexDirection:"column",gap:"13px"}}>
+
+            {isPro && <>
+              <Field label="CURRENT COMPANY *" value={data.company} onChange={set("company")} placeholder="e.g. Infosys, TCS, Wipro, Razorpay..." />
+              <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:"13px"}}>
+                <Field label="YEARS OF EXPERIENCE" value={data.yoe} onChange={set("yoe")} placeholder="e.g. 2" type="number" />
+                <Field label="PAST COMPANIES" value={data.pastCompanies} onChange={set("pastCompanies")} placeholder="e.g. Cognizant, HCL" />
+              </div>
+            </>}
+
+            {!isPro && (
+              <Sel label="CURRENT YEAR" value={data.year} onChange={set("year")} options={[
+                {value:"",label:"Select year"},{value:"1",label:"1st Year"},{value:"2",label:"2nd Year"},
+                {value:"3",label:"3rd Year"},{value:"4",label:"4th Year"},{value:"grad",label:"Recently Graduated"},
+              ]} />
+            )}
+
+            <Field label="COLLEGE / UNIVERSITY *" value={data.college} onChange={set("college")} placeholder="e.g. IIT Delhi, BITS Pilani, NIT, IIIT..." />
+
+            <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:"13px"}}>
+              <Field label="CGPA *" value={data.cgpa} onChange={set("cgpa")} placeholder="e.g. 7.8" type="number" note="Out of 10" />
+              <Field label="LEETCODE SOLVED" value={data.leetcode} onChange={set("leetcode")} placeholder="e.g. 250" type="number" note="Easy + Medium + Hard" />
+            </div>
+
+            {!isPro && (
+              <Field label="INTERNSHIPS" value={data.internships} onChange={set("internships")}
+                placeholder="e.g. Google SWE Intern, Amazon SDE Intern..." note="List company names — leave blank if none" />
+            )}
+
+            <Sel label="RESEARCH PAPER PUBLISHED?" value={data.paper} onChange={set("paper")} options={[
+              {value:"no",label:"No"},{value:"yes",label:"Yes — published"},
+            ]} />
+
+            <Field label="ACHIEVEMENTS (optional)" value={data.achievements} onChange={set("achievements")}
+              placeholder="e.g. Hackathon winner, ICPC rank, competitive programming..." />
+
+            <button onClick={generate} disabled={!canSubmit || isGenLimitReached} style={{
+              background: (canSubmit && !isGenLimitReached) ? C.accent : "#1a1a2e",
+              color: (canSubmit && !isGenLimitReached) ? "#fff" : C.muted,
+              border:"none",borderRadius:"8px",padding:"13px 24px",fontSize:"14px",fontWeight:700,
+              cursor: (canSubmit && !isGenLimitReached) ? "pointer" : "not-allowed",fontFamily:"'Space Grotesk',sans-serif",
+              transition:"all 0.2s",letterSpacing:"0.03em",marginTop:"4px",
+            }}>
+              {isGenLimitReached 
+                ? "🚫 Daily limit reached (1/day)" 
+                : canSubmit 
+                  ? "Generate My SWE Roadmap →" 
+                  : "Fill required details to continue"}
+            </button>
+
+          </div>
+        </div>
+        <div style={{textAlign:"center",fontSize:"11px",color:C.muted,marginTop:"10px"}}>
+          SWE roles only · Not for PM / Data Science / Design tracks
+        </div>
+      </div>
+    </div>
+  );
+
+  // ── RESULT ────────────────────────────────────────────────
+  if (screen === "result" && result) {
+    const { readiness, phases, score } = result;
+    const maxScore = isPro ? 105 : 95;
+    const pct = Math.min(100, Math.round((score / maxScore) * 100));
+
+    return (
+      <div style={{minHeight:"100vh",background:C.bg,fontFamily:"'Space Grotesk',sans-serif"}}>
+        {fonts}
+        <TopBar showEdit={true} />
+        <div style={{maxWidth:"640px",margin:"0 auto",padding:"20px 16px 60px"}}>
+
+          {/* Profile card */}
+          <div style={{
+            background:"linear-gradient(135deg,#0f0f1a,#121220)",
+            border:`1px solid ${C.border}`,borderRadius:"12px",padding:"20px",marginBottom:"14px",
+          }}>
+            <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",flexWrap:"wrap",gap:"12px",marginBottom:"14px"}}>
+              <div>
+                <div style={{fontSize:"10px",color:C.muted,letterSpacing:"0.12em",fontFamily:"'JetBrains Mono',monospace",marginBottom:"5px"}}>SWE READINESS · FAANG ROLES</div>
+                <div style={{fontSize:"24px",fontWeight:800,color:readiness.color,lineHeight:1,marginBottom:"4px"}}>{readiness.label}</div>
+                <div style={{fontSize:"12px",color:C.muted}}>{!isPro ? data.college : `${data.company} · ${data.yoe} YOE`}</div>
+                <div style={{fontSize:"12px",color:C.muted,marginTop:"2px"}}>Target: <span style={{color:readiness.color,fontWeight:700}}>FAANG SWE</span></div>
+              </div>
+              <div style={{textAlign:"right"}}>
+                <div style={{fontSize:"44px",fontWeight:800,color:readiness.color,fontFamily:"'JetBrains Mono',monospace",lineHeight:1}}>{pct}</div>
+                <div style={{fontSize:"10px",color:C.muted}}>/ 100 score</div>
+                <div style={{fontSize:"11px",color:readiness.color,marginTop:"3px",fontWeight:600}}>{readiness.months} to ready</div>
+              </div>
+            </div>
+            <div style={{background:"#08080f",borderRadius:"4px",height:"5px",overflow:"hidden"}}>
+              <div style={{width:`${pct}%`,height:"100%",background:`linear-gradient(90deg,${readiness.color}66,${readiness.color})`,borderRadius:"4px"}} />
+            </div>
+          </div>
+
+          {/* Stats */}
+          <div style={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:"8px",marginBottom:"14px"}}>
+            {[
+              {label:"LeetCode",val:data.leetcode||"0",unit:"solved"},
+              isPro
+                ? {label:"Experience",val:`${data.yoe||"0"}yr`,unit:data.company||"professional"}
+                : {label:"Internships",val:data.internships?"✓":"—",unit:data.internships||"none yet"},
+              {label:"CGPA",val:data.cgpa||"—",unit:"out of 10"},
+            ].map(s=>(
+              <div key={s.label} style={{background:C.card,border:`1px solid ${C.border}`,borderRadius:"9px",padding:"11px 12px",textAlign:"center"}}>
+                <div style={{fontSize:"22px",fontWeight:800,color:C.text,fontFamily:"'JetBrains Mono',monospace"}}>{s.val}</div>
+                <div style={{fontSize:"10px",color:C.muted}}>{s.label}</div>
+                <div style={{fontSize:"10px",color:C.accent}}>{s.unit}</div>
+              </div>
+            ))}
+          </div>
+
+          {/* SWE callout */}
+          <div style={{background:C.accentDim,border:`1px solid ${C.accent}33`,borderRadius:"8px",padding:"10px 14px",marginBottom:"14px",display:"flex",alignItems:"center",gap:"10px"}}>
+            <span style={{fontSize:"15px"}}>💡</span>
+            <span style={{fontSize:"12px",color:"#bbbbd0",lineHeight:1.5}}>
+              Roadmap tuned for <strong style={{color:C.text}}>Software Engineer (SWE) roles</strong> — DSA, system design, backend engineering. Different track? This may not fully apply.
+            </span>
+          </div>
+
+          {/* Phases */}
+          <div style={{fontSize:"10px",color:C.muted,letterSpacing:"0.12em",fontFamily:"'JetBrains Mono',monospace",marginBottom:"10px"}}>
+            YOUR ROADMAP — {phases.length} PHASES
+          </div>
+          <div style={{display:"flex",flexDirection:"column",gap:"8px",marginBottom:"20px"}}>
+            {phases.map((ph,i)=><PhaseCard key={ph.id} phase={ph} index={i} />)}
+          </div>
+
+          {/* Download button */}
+          <div style={{
+            background:C.card,border:`1px solid ${C.border}`,borderRadius:"10px",
+            padding:"20px",marginBottom:"16px",textAlign:"center",
+          }}>
+            <div style={{fontSize:"13px",color:C.text,fontWeight:700,marginBottom:"4px"}}>Save your roadmap</div>
+            <div style={{fontSize:"12px",color:C.muted,marginBottom:"16px"}}>
+              Download as PDF to keep it offline, share it, or print it out.
+            </div>
+            <button onClick={handleDownload} disabled={downloading} style={{
+              background:downloading?"#1a1a2e":C.accent,
+              color:downloading?C.muted:"#fff",
+              border:"none",borderRadius:"8px",padding:"12px 28px",
+              fontSize:"14px",fontWeight:700,cursor:downloading?"not-allowed":"pointer",
+              fontFamily:"'Space Grotesk',sans-serif",letterSpacing:"0.03em",
+              display:"inline-flex",alignItems:"center",gap:"8px",transition:"all 0.2s",
+            }}>
+              {downloading ? "⏳ Opening PDF..." : "⬇ Download Roadmap PDF"}
+            </button>
+            <div style={{fontSize:"10px",color:C.muted,marginTop:"10px"}}>
+              Opens a print-ready page — use your browser's "Save as PDF" option
+            </div>
+          </div>
+
+          {/* Mentorship CTA */}
+          <div style={{
+            background:"linear-gradient(135deg,#12101f,#1a1530)",
+            border:`1px solid ${C.accent}44`,borderRadius:"10px",padding:"20px",
+            textAlign:"center",marginBottom:"10px",
+          }}>
+            <div style={{fontSize:"18px",marginBottom:"8px"}}>🙋‍♀️</div>
+            <div style={{fontSize:"14px",fontWeight:700,color:C.text,marginBottom:"6px"}}>
+              Want personalised guidance?
+            </div>
+            <div style={{fontSize:"12px",color:C.muted,lineHeight:1.7,marginBottom:"16px",maxWidth:"380px",margin:"0 auto 16px"}}>
+              This roadmap gives you the direction — but if you'd like 1:1 mentorship, resume reviews, mock interviews, or help figuring out your specific next step, feel free to reach out directly.
+            </div>
+            <a href="https://topmate.io/nupurmunda" target="_blank" rel="noopener noreferrer"
+              style={{
+                display:"inline-flex",alignItems:"center",gap:"8px",
+                background:C.accent,color:"#fff",
+                borderRadius:"8px",padding:"11px 24px",
+                fontSize:"13px",fontWeight:700,textDecoration:"none",
+                letterSpacing:"0.03em",fontFamily:"'Space Grotesk',sans-serif",
+                transition:"opacity 0.2s",
+              }}
+              onMouseEnter={e=>e.currentTarget.style.opacity="0.85"}
+              onMouseLeave={e=>e.currentTarget.style.opacity="1"}
+            >
+              Book a session on Topmate →
+            </a>
+            <div style={{fontSize:"10px",color:C.muted,marginTop:"10px"}}>
+              topmate.io/nupurmunda
+            </div>
+          </div>
+
+          {/* Footer */}
+          <div style={{background:C.card,border:`1px solid ${C.border}`,borderRadius:"10px",padding:"16px",textAlign:"center"}}>
+            <div style={{fontSize:"12px",color:C.muted,lineHeight:1.7}}>
+              Built by <span style={{color:C.accent,fontWeight:700}}>Nupur</span> · SDE2 @ Microsoft<br/>
+              <span style={{fontSize:"11px"}}>NIT Uttarakhand → Amazon → Microsoft · This is the path I took.</span>
+            </div>
+            <button onClick={()=>{setScreen("form");setData({...EMPTY});setResult(null);}}
+              style={{marginTop:"12px",background:"none",border:`1px solid ${C.border}`,borderRadius:"7px",
+              padding:"7px 16px",color:C.muted,fontSize:"11px",cursor:"pointer",fontFamily:"'Space Grotesk',sans-serif"}}>
+              Start Over
+            </button>
+          </div>
+
+        </div>
+      </div>
+    );
+  }
+
+  return null;
+}

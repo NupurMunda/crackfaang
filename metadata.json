@@ -1,0 +1,6 @@
+{
+  "name": "Tier 3 to FAANG SWE Roadmap",
+  "description": "A personalized Software Engineer roadmap generator to help guide candidates to top-tier companies like Google, Microsoft, and Amazon.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
