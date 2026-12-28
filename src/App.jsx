@@ -116,6 +116,12 @@ function generateRoadmap(data, flags, readiness) {
         { text: "Review every wrong answer with a written explanation — close pattern gaps", tag: "REVIEW" },
         { text: "Do 2 timed mock coding sessions per week. Talking while solving is a separate skill.", tag: "MOCK" },
       ] : []),
+      { text: "Pattern checklist — be able to spot and solve each: Arrays/Strings, Hashmaps, Two Pointers, Sliding Window, Binary Search (also 'binary search on the answer'), Stack/Monotonic Stack, Linked List, Trees (BFS/DFS), Graphs (BFS/DFS, Topological Sort, Union-Find), Heaps, Intervals, Backtracking, Dynamic Programming, Tries.", tag: "PATTERNS" },
+      { text: "Binary Search is under-practised and heavily tested: search in rotated array, first/last position, Koko eating bananas, capacity to ship packages, median of two sorted arrays.", tag: "BINARY SEARCH" },
+      { text: "Dynamic Programming: learn it by family — 1D (climb stairs, house robber), 2D grid, knapsack, LCS/edit distance, interval DP. Write the recurrence in words first, then code top-down, then bottom-up.", tag: "DP" },
+      { text: "For every problem, state brute force → optimise → time and space complexity → edge cases (empty input, duplicates, overflow, negatives) before you say 'done'.", tag: "ROUTINE" },
+      { text: "Online assessments (OA) come before interviews at Amazon, Microsoft and many others: usually 2 problems in 60–90 min, auto-graded on hidden tests. Practise on a plain editor without autocomplete.", tag: "OA" },
+      { text: "Keep a mistake log (problem, pattern, why you missed it). Re-solve every logged problem after 7 days. This beats grinding new problems.", tag: "LOG" },
       { text: "Explain your approach before you code — FAANG SWE interviewers score communication heavily", tag: "SOFT" },
     ]
   });
@@ -149,8 +155,12 @@ function generateRoadmap(data, flags, readiness) {
     steps: [
       { text: "LLD first: Design Parking Lot, BookMyShow, Snake & Ladder with SOLID principles", tag: "LLD" },
       { text: "HLD order: URL Shortener → Instagram Feed → WhatsApp → Uber — build up complexity gradually", tag: "HLD" },
-      { text: "Master these concepts: Load Balancing, Caching (Redis), Message Queues (Kafka), DB Sharding", tag: "CONCEPTS" },
-      { text: "Read: Alex Xu's 'System Design Interview' Vol 1 — best single resource for FAANG SWE prep", tag: "RESOURCE" },
+      { text: "Master these concepts: Load Balancing (L4 vs L7, round robin, consistent hashing), Caching (Redis, cache-aside vs write-through, eviction, invalidation), CDN (edge caching, static vs dynamic content), Message Queues and streams (Kafka, at-least-once vs exactly-once), DB Sharding and Replication (leader-follower, replication lag, failover).", tag: "CONCEPTS" },
+      { text: "Know the theory behind the trade-offs: CAP theorem, consistency models (strong vs eventual), SQL vs NoSQL choice, idempotency, rate limiting, back-pressure.", tag: "THEORY" },
+      { text: "Use one framework every time: clarify requirements → estimate scale (QPS, storage, bandwidth) → API design → data model → high-level design → deep-dive on the bottleneck → trade-offs and failure modes.", tag: "FRAMEWORK" },
+      { text: "Explain trade-offs out loud: 'I chose X over Y because…, the cost is…, I would revisit if…'. There is rarely one right answer; interviewers score your reasoning.", tag: "TRADE-OFFS" },
+      { text: "Practise back-of-envelope maths: 1M requests/day ≈ 12 QPS; 1 KB × 1B rows ≈ 1 TB; know powers of two and typical latencies (memory vs SSD vs network).", tag: "ESTIMATION" },
+      { text: "Read: Alex Xu's 'System Design Interview' Vol 1 and 2. Go deeper later with 'Designing Data-Intensive Applications' (Martin Kleppmann), starting with the replication, partitioning and consistency chapters.", tag: "RESOURCE" },
       { text: "Practice explaining designs aloud in 45 min — same format as the actual FAANG design interview", tag: "PRACTICE" },
       ...(yoe >= 3 ? [{ text: "At your experience level, System Design is weighted ~50% of your FAANG SWE interview score", tag: "CRITICAL" }] : []),
     ]
@@ -185,6 +195,50 @@ function generateRoadmap(data, flags, readiness) {
     });
   }
 
+
+  // ── BACKEND ENGINEERING ──────────────────────────────────
+  const nonProduct = flags.includes("non_product_co");
+  phases.push({
+    id: phases.length + 1, title: "Backend Engineering", icon: "🧩",
+    priority: nonProduct ? "HIGH" : "MEDIUM",
+    duration: "3–4 weeks, parallel with system design",
+    steps: [
+      { text: "REST API design: resources and verbs, status codes, pagination (cursor vs offset), versioning, idempotent PUT/DELETE and idempotency keys for POST, consistent error format.", tag: "REST" },
+      { text: "SQL vs NoSQL: relational for transactions and joins; key-value, document, wide-column and graph stores for specific access patterns. Be able to justify the choice for a given system.", tag: "SQL VS NOSQL" },
+      { text: "SQL depth: joins, GROUP BY, window functions, indexes (B-tree, composite, covering), reading EXPLAIN plans, isolation levels, N+1 queries, deadlocks.", tag: "SQL" },
+      { text: "Auth and sessions: sessions vs JWT, access plus refresh tokens, OAuth 2.0 / OpenID Connect flow, password hashing (bcrypt/argon2), CSRF, XSS, SQL injection, CORS.", tag: "AUTH" },
+      { text: "Rate limiting: token bucket, leaky bucket, fixed vs sliding window. Know where it lives (API gateway vs service) and how to do it across servers with Redis.", tag: "RATE LIMIT" },
+      { text: "Caching in practice: Redis data types, TTLs, cache stampede, hot keys, and what happens when the cache is down.", tag: "CACHE" },
+      { text: "Async work: background jobs, retries with exponential backoff, dead-letter queues, idempotent consumers, and the outbox pattern.", tag: "ASYNC" },
+      { text: "Testing basics: unit vs integration vs end-to-end, the test pyramid, mocks vs fakes, testing edge cases and failures. Add real tests to at least one project.", tag: "TESTING" },
+      { text: "Reliability basics: timeouts, retries, circuit breakers, graceful degradation, health checks, and writing logs you can actually search.", tag: "RELIABILITY" },
+      { text: "Pick one backend stack (Java/Spring Boot, Go, Node, or Python/FastAPI) and know it deeply, including its concurrency model.", tag: "STACK" },
+    ],
+    projectIdeas: [
+      { name: "Auth service with refresh tokens", why: "Covers hashing, JWT/refresh rotation and common attacks, and gives you a security story to tell", stack: "Any backend + PostgreSQL + Redis" },
+      { name: "Rate-limited API gateway", why: "Combines rate limiting, caching and observability in one small system", stack: "Go / Node + Redis" },
+      { name: "Job queue with retries and dead-letter queue", why: "Shows async design and failure handling that interviewers probe", stack: "Any backend + Redis / RabbitMQ / Kafka" },
+    ],
+    projectsLabel: "BACKEND PROJECT IDEAS",
+  });
+
+  // ── CLOUD + DEVOPS ───────────────────────────────────────
+  phases.push({
+    id: phases.length + 1, title: "Cloud + DevOps", icon: "☁️",
+    priority: "LOW",
+    duration: "2–3 weeks, after backend basics",
+    steps: [
+      { text: "Scope: SWE loops rarely test DevOps directly, but it shows up in system design answers and project deep-dives. You need working knowledge, not certifications.", tag: "SCOPE" },
+      { text: "Docker: write a Dockerfile, understand images vs containers, layers, multi-stage builds, volumes, and docker-compose for app plus database.", tag: "DOCKER" },
+      { text: "CI/CD: set up GitHub Actions to lint, test and build on every push, then deploy on merge. Know blue-green and canary deployments and rollbacks.", tag: "CI/CD" },
+      { text: "Monitoring and logs: metrics (latency p50/p95/p99, error rate, saturation), structured logs, tracing, and alerting on symptoms, not causes.", tag: "OBSERVE" },
+      { text: "Linux and networking: shell basics, processes, file permissions, ports and sockets, curl/ping/dig/netstat, what happens when you type a URL.", tag: "LINUX" },
+      { text: "Cloud basics (AWS or Azure): compute (EC2 / VMs), object storage (S3 / Blob), managed databases, queues, load balancers, IAM and least privilege, regions and availability zones.", tag: "CLOUD" },
+      { text: "Kubernetes in one paragraph: pods, deployments, services, autoscaling. Know why it exists; go deeper only if your target team needs it.", tag: "K8S" },
+      { text: "Deploy one of your projects publicly with a CI pipeline and a README that shows the architecture. That is the proof, and it is a good interview story.", tag: "SHIP" },
+    ],
+  });
+
   // ── AI-ASSISTED CODING ROUND ─────────────────────────────
   // Formats here are changing quickly; this is a Dec 2026 snapshot from candidate
   // reports and press coverage. Re-check before each interview season.
@@ -211,8 +265,8 @@ function generateRoadmap(data, flags, readiness) {
     priority: dsaReady && (readiness.level === "READY" || readiness.level === "CLOSE") ? "HIGH" : dsaReady ? "MEDIUM" : "LOW",
     duration: dsaReady ? "2–3 weeks, alongside mocks" : "After DSA basics are solid",
     steps: aiRoundSteps,
-    aiRoundLabel: "HOW EACH COMPANY HANDLES AI IN CODING ROUNDS (DEC 2026 SNAPSHOT)",
-    aiRoundMatrix: [
+    matrixLabel: "HOW EACH COMPANY HANDLES AI IN CODING ROUNDS (DEC 2026 SNAPSHOT)",
+    matrix: [
       { company: "Meta", status: "AI-ASSISTED ROUND", detail: "Since Oct 2025, one of the two onsite coding rounds is a 60-minute AI-assisted round in CoderPad with a built-in assistant. The technical screen and the classic coding round stay AI-free. Reported as one classic plus one AI-assisted round at E6 and below, and a single AI-assisted coding round at E7+." },
       { company: "Google", status: "PILOT", detail: "Piloting a 'human-led, AI-assisted' format. From H2 2026 candidates may use an approved assistant (Gemini) in a new code comprehension round, where you analyze an existing codebase. Most product-team interviews are still reported as AI-free." },
       { company: "Microsoft", status: "SOME TEAMS", detail: "Classic coding rounds are AI-free. Some teams, reported mostly in AI-focused orgs, add an AI-assisted round in an IDE with an assistant such as Copilot. AI is allowed only when your round says so." },
@@ -285,6 +339,40 @@ function generateRoadmap(data, flags, readiness) {
     projectIdeas: genaiIdeas,
   });
 
+
+  // ── BEHAVIOURAL ──────────────────────────────────────────
+  const behavSteps = [
+    { text: "Every FAANG loop has behavioural questions and they can reject you on their own. At Amazon they carry roughly half the weight in each round. Prepare them like DSA.", tag: "WHY" },
+    { text: "Build a bank of 5–6 STAR stories (Situation, Task, Action, Result). Each story should be reusable for 3–4 different questions.", tag: "STORIES" },
+    { text: "Put numbers in every story: users affected, latency cut, hours saved, revenue, team size, deadline. 'Reduced p99 latency from 800 ms to 200 ms' beats 'improved performance'.", tag: "NUMBERS" },
+    { text: "Cover these themes: a conflict with a teammate or manager, a failure and what you changed afterwards, a tight deadline or tough trade-off, taking initiative beyond your task, handling ambiguity, mentoring or helping someone, and a time you disagreed and committed.", tag: "THEMES" },
+    { text: "Failure story rule: pick a real failure with a clear lesson and a concrete change you made. Never use a fake weakness like 'I work too hard'.", tag: "FAILURE" },
+    { text: "Use 'I', not 'we'. Interviewers score your contribution. Spend about 60% of the answer on Action and give a measurable Result.", tag: "OWNERSHIP" },
+    { text: "'Why this company?' needs a specific answer: a product you use, an engineering blog post or talk you read, a team's problem you want to work on. Prepare one per company.", tag: "WHY US" },
+    { text: "Write each story down in 6–8 bullet points, then practise it aloud for 2–3 minutes. Record yourself and cut anything that does not change the outcome.", tag: "REHEARSE" },
+    { text: "Prepare 3–4 questions to ask the interviewer about their team, on-call, how decisions get made, and what success looks like in 6 months. Avoid salary or perks questions in the loop.", tag: "ASK BACK" },
+    ...(isPro ? [
+      { text: `With ${yoe || "your"} years of experience, expect questions on scope and impact: a project you led end-to-end, a technical decision you drove, how you handled production incidents, and how you influenced without authority.`, tag: "SCOPE" },
+    ] : [
+      { text: "No work experience yet? Use internship, college project, hackathon, club or open-source stories. Show ownership, teamwork and learning from mistakes.", tag: "STUDENT" },
+    ]),
+    { text: "Note: question styles and weighting change by team and interviewer. Ask your recruiter what each round covers.", tag: "NOTE" },
+  ];
+  phases.push({
+    id: phases.length + 1, title: "Behavioural Rounds & STAR Stories", icon: "💬",
+    priority: isPro || readiness.level === "READY" || readiness.level === "CLOSE" ? "HIGH" : "MEDIUM",
+    duration: "2 weeks to build stories, then keep rehearsing",
+    steps: behavSteps,
+    matrixLabel: "WHAT EACH COMPANY LOOKS FOR (PUBLIC GUIDANCE, VERIFY WITH YOUR RECRUITER)",
+    matrix: [
+      { company: "Amazon", status: "LEADERSHIP PRINCIPLES", detail: "Stories are mapped to the Leadership Principles (Customer Obsession, Ownership, Dive Deep, Bias for Action, Deliver Results and others). Prepare 2 stories per principle cluster. A 'Bar Raiser' interviewer is common." },
+      { company: "Google", status: "GOOGLEYNESS", detail: "Probes how you handle ambiguity, collaborate, show humility and take initiative. Expect open-ended 'tell me about a time' questions plus a hiring-committee review." },
+      { company: "Meta", status: "IMPACT + SPEED", detail: "Behavioural round focuses on impact, conflict resolution, how you move fast, and how you give and receive feedback. Be ready with metrics." },
+      { company: "Microsoft", status: "GROWTH MINDSET", detail: "Looks for learning from failure, collaboration across teams, and customer focus. A final 'as-appropriate' round with a senior manager is common." },
+      { company: "Apple", status: "CRAFT + SECRECY", detail: "Team-specific loops with deep dives into past work, attention to detail and passion for the product. Expect many conversations with the future team." },
+    ],
+  });
+
   // ── JOB STRATEGY ─────────────────────────────────────────
   const jobSteps = [];
   if (!isPro) {
@@ -306,6 +394,13 @@ function generateRoadmap(data, flags, readiness) {
   }
   jobSteps.push({ text: "Never cold-ask for a referral. Engage genuinely with FAANG SWEs for 3–4 weeks, then ask for a 15-min coffee chat. Impressions lead to referrals.", tag: "SMART" });
   jobSteps.push({ text: "Apply directly on company careers pages in parallel — don't rely only on referrals", tag: "APPLY" });
+  jobSteps.push({ text: "Typical loop: recruiter call → online assessment or phone screen (1–2 coding rounds) → virtual onsite of 3–5 rounds (2 coding, 1 system design for experienced hires, 1 behavioural) → hiring committee → offer. The whole process often takes 4–8 weeks.", tag: "LOOP FORMAT" });
+  jobSteps.push({ text: "Resume: one page for under 8 years. Each bullet follows 'did X, measured by Y, using Z'. Lead with impact numbers, keep projects to the strongest 2–3, and tailor keywords to the job description.", tag: "RESUME" });
+  jobSteps.push({ text: isPro && yoe >= 3 ? `At ${yoe} years you will usually be considered for the mid level (for example Amazon SDE II, Google L4, Microsoft 61/62, Meta E4/E5). Level decides pay and the weight of system design, so confirm the target level with the recruiter.` : "Early-career roles map to Amazon SDE I, Google L3, Microsoft 59/60 and Meta E3. Apply to the new-grad or early-career track and ask for the correct level.", tag: "LEVEL" });
+  jobSteps.push({ text: "Interview timing: run applications in a 2–3 week window so offers arrive together and you can compare. Interview with your 'practice' companies first and your top choice last.", tag: "TIMING" });
+  jobSteps.push({ text: "Offers: total compensation is base + bonus + stock (RSUs vest over 3–4 years, schedules differ by company). Negotiate with a competing offer or a clear market data point, be polite, and ask in writing. Counter-asking rarely loses a good offer.", tag: "NEGOTIATE" });
+  jobSteps.push({ text: isPro ? "Weekly routine: weekdays 1.5–2 hours (one DSA topic plus one design or behavioural block), weekends 5–6 hours (one mock, one design walkthrough, one review of your mistake log)." : "Weekly routine: weekdays 2–3 hours (DSA first, then CS fundamentals), weekends 5–6 hours (one mock, one project session, one review of your mistake log). Protect one rest day.", tag: "SCHEDULE" });
+  jobSteps.push({ text: "If you get rejected: ask for feedback, log what went wrong, and note the reapply window. Most FAANG companies let you reapply after 6–12 months.", tag: "REAPPLY" });
 
   phases.push({
     id: phases.length + 1, title: "Job Search Strategy", icon: "🎯",
@@ -324,6 +419,9 @@ function generateRoadmap(data, flags, readiness) {
       { text: "Platforms: Pramp (free), Interviewing.io, or find a prep buddy from your network", tag: "PLATFORM" },
       { text: "Record yourself. Watch back. Catch filler words, long pauses, weak explanations.", tag: "REVIEW" },
       { text: "After each mock: write what went wrong → fix it before the next session. Iterate.", tag: "ITERATE" },
+      { text: "Mix the mocks: about 60% coding, 25% system design (or LLD for early career), 15% behavioural. Do at least 3 full back-to-back sessions to build stamina for the real loop.", tag: "MIX" },
+      { text: "Practise with a scorecard: problem solving, code quality, communication, testing, trade-offs. Ask your partner to score each from 1–4 and explain the lowest.", tag: "SCORECARD" },
+      { text: "Do a few mocks with AI allowed and a few without, so you handle both round types.", tag: "AI ROUND" },
       { text: "Connect with FAANG SWEs on LinkedIn for mock interviews — many say yes if asked respectfully", tag: "NETWORK" },
     ]
   });
@@ -381,10 +479,10 @@ function downloadPDF(data, result) {
             <span class="step-text">${s.text}</span>
           </div>
         `).join("")}
-        ${ph.aiRoundMatrix ? `
+        ${ph.matrix ? `
           <div class="projects-section">
-            <div class="projects-label">${ph.aiRoundLabel}</div>
-            ${ph.aiRoundMatrix.map(m => `
+            <div class="projects-label">${ph.matrixLabel}</div>
+            ${ph.matrix.map(m => `
               <div class="project-card">
                 <div class="project-name">${m.company} <span class="step-tag">${m.status}</span></div>
                 <div class="project-why">${m.detail}</div>
@@ -574,6 +672,14 @@ const TAG_COLORS = {
   NARRATE:"#c3a6ff",EDGE:"#00e5a0",NOTE:"#636380",SCOPE:"#f5c518",LLM:"#00c2ff",
   RAG:"#a8e6cf",PROMPTS:"#c3a6ff","AI CODING":"#9d8dff",RESPONSIBLE:"#ffd6a5",
   "AI DESIGN":"#ff8c42",LOOP:"#00c2ff",
+  PATTERNS:"#00c2ff","BINARY SEARCH":"#f5c518",DP:"#ff8c42",ROUTINE:"#00e5a0",OA:"#ff4757",LOG:"#c3a6ff",
+  THEORY:"#f5c518",FRAMEWORK:"#00c2ff","TRADE-OFFS":"#ff8c42",ESTIMATION:"#a8e6cf",
+  REST:"#00c2ff","SQL VS NOSQL":"#f5c518",SQL:"#a8e6cf",AUTH:"#ff4757","RATE LIMIT":"#ff8c42",CACHE:"#ffd6a5",ASYNC:"#9d8dff",TESTING:"#00e5a0",RELIABILITY:"#ff8c42",STACK:"#c3a6ff",
+  DOCKER:"#00c2ff","CI/CD":"#00e5a0",OBSERVE:"#f5c518",LINUX:"#ffd6a5",CLOUD:"#9d8dff",K8S:"#c3a6ff",SHIP:"#00e5a0",
+  STORIES:"#00e5a0",NUMBERS:"#f5c518",THEMES:"#00c2ff",FAILURE:"#ff4757",OWNERSHIP:"#ff8c42","WHY US":"#c3a6ff",REHEARSE:"#9d8dff","ASK BACK":"#a8e6cf",STUDENT:"#00e5a0",
+  "LEADERSHIP PRINCIPLES":"#ff8c42",GOOGLEYNESS:"#00c2ff","IMPACT + SPEED":"#00e5a0","GROWTH MINDSET":"#9d8dff","CRAFT + SECRECY":"#f5c518",
+  "LOOP FORMAT":"#00c2ff",RESUME:"#c3a6ff",LEVEL:"#f5c518",TIMING:"#ffd6a5",NEGOTIATE:"#00e5a0",SCHEDULE:"#9d8dff",REAPPLY:"#ff8c42",
+  MIX:"#00c2ff",SCORECARD:"#f5c518","AI ROUND":"#9d8dff",
   "AI-ASSISTED ROUND":"#00e5a0",PILOT:"#f5c518","SOME TEAMS":"#f5c518","NO AI":"#ff4757",
 };
 
@@ -627,11 +733,11 @@ function PhaseCard({ phase, index }) {
               <span style={{fontSize:"12px",color:"#bbbbd0",lineHeight:1.55}}>{s.text}</span>
             </div>
           ))}
-          {phase.aiRoundMatrix && (
+          {phase.matrix && (
             <div style={{marginTop:"6px"}}>
-              <div style={{fontSize:"10px",color:C.muted,letterSpacing:"0.12em",marginBottom:"8px",fontFamily:"'JetBrains Mono',monospace"}}>{phase.aiRoundLabel}</div>
+              <div style={{fontSize:"10px",color:C.muted,letterSpacing:"0.12em",marginBottom:"8px",fontFamily:"'JetBrains Mono',monospace"}}>{phase.matrixLabel}</div>
               <div style={{display:"flex",flexDirection:"column",gap:"7px"}}>
-                {phase.aiRoundMatrix.map((m,i) => (
+                {phase.matrix.map((m,i) => (
                   <div key={i} style={{background:"#0a0a15",border:`1px solid ${C.border}`,borderRadius:"7px",padding:"9px 13px"}}>
                     <div style={{display:"flex",alignItems:"center",gap:"8px",flexWrap:"wrap"}}>
                       <span style={{fontWeight:700,fontSize:"12px",color:C.text}}>{m.company}</span>
