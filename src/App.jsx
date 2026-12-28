@@ -36,8 +36,10 @@ function scoreProfile(data) {
 
   // ─── EXTENDED SCORING ───────────────────────────────────────────────────────
   // College tier scoring: +10 pts for top tiers like IIT, NIT, BITS, IIIT
+  // Whole-word match so "United" or "Community College" don't count as NIT.
   const col = (data.college || "").toLowerCase();
-  if (col.includes("iit") || col.includes("nit") || col.includes("bits") || col.includes("iiit")) {
+  const topTier = /\b(iit|nit|bits|iiit)\b|indian institute of technology|national institute of technology|birla institute of technology and science|indian institute of information technology/;
+  if (topTier.test(col)) {
     score += 10;
     flags.push("college_tier_top");
   }
@@ -183,6 +185,106 @@ function generateRoadmap(data, flags, readiness) {
     });
   }
 
+  // ── AI-ASSISTED CODING ROUND ─────────────────────────────
+  // Formats here are changing quickly; this is a Dec 2026 snapshot from candidate
+  // reports and press coverage. Re-check before each interview season.
+  const dsaReady = flags.includes("lc_mid") || flags.includes("lc_strong");
+  const aiRoundSteps = [];
+  if (!dsaReady) {
+    aiRoundSteps.push({ text: "Finish DSA basics first. AI makes weak fundamentals more visible, and the classic no-AI coding rounds still exist at every FAANG.", tag: "SEQUENCE" });
+  }
+  aiRoundSteps.push(
+    { text: "What it is: a roughly 60-minute round where you work through a multi-part problem, often in an existing codebase, with an AI assistant available. You are judged on how you direct, check and explain the AI's work, not on the code alone.", tag: "FORMAT" },
+    { text: "Ask your recruiter early: is AI allowed in each round, and which tool (a built-in assistant, Copilot in VS Code, or your own)? Formats differ by company and by team.", tag: "ASK" },
+    { text: "Practice in a realistic setup: VS Code or CoderPad with an assistant on, a small repo with tests, and a problem that grows over three or four parts.", tag: "PRACTICE" },
+    { text: "Read the existing files, tests and data before you prompt anything. Then hand the AI small, well-defined subtasks (boilerplate, a helper, a shell command) instead of asking it to solve everything.", tag: "METHOD" },
+    { text: "Verify everything: run the tests, add your own edge cases, and be ready to explain why the code works, the trade-offs, and the time and space complexity.", tag: "VERIFY" },
+    { text: "Think out loud: state your plan, say what you are delegating and why, and call it out when the AI is wrong. Interviewers are scoring your judgment, so make it audible.", tag: "NARRATE" },
+  );
+  if (isPro) {
+    aiRoundSteps.push({ text: "Your day job helps here. Reading unfamiliar code, debugging and writing tests are what this round measures, so have a few real examples ready.", tag: "EDGE" });
+  }
+  aiRoundSteps.push({ text: "This is a snapshot of reported formats as of Dec 2026. Confirm with your recruiter before you prepare for a specific round.", tag: "NOTE" });
+
+  phases.push({
+    id: phases.length + 1, title: "AI-Assisted Coding Round", icon: "🤖",
+    priority: dsaReady && (readiness.level === "READY" || readiness.level === "CLOSE") ? "HIGH" : dsaReady ? "MEDIUM" : "LOW",
+    duration: dsaReady ? "2–3 weeks, alongside mocks" : "After DSA basics are solid",
+    steps: aiRoundSteps,
+    aiRoundLabel: "HOW EACH COMPANY HANDLES AI IN CODING ROUNDS (DEC 2026 SNAPSHOT)",
+    aiRoundMatrix: [
+      { company: "Meta", status: "AI-ASSISTED ROUND", detail: "Since Oct 2025, one of the two onsite coding rounds is a 60-minute AI-assisted round in CoderPad with a built-in assistant. The technical screen and the classic coding round stay AI-free. Reported as one classic plus one AI-assisted round at E6 and below, and a single AI-assisted coding round at E7+." },
+      { company: "Google", status: "PILOT", detail: "Piloting a 'human-led, AI-assisted' format. From H2 2026 candidates may use an approved assistant (Gemini) in a new code comprehension round, where you analyze an existing codebase. Most product-team interviews are still reported as AI-free." },
+      { company: "Microsoft", status: "SOME TEAMS", detail: "Classic coding rounds are AI-free. Some teams, reported mostly in AI-focused orgs, add an AI-assisted round in an IDE with an assistant such as Copilot. AI is allowed only when your round says so." },
+      { company: "Amazon", status: "NO AI", detail: "Reported as keeping AI out of coding rounds. Prepare for classic DSA plus behavioral." },
+      { company: "Apple", status: "NO AI", detail: "Reported as AI-prohibited in interviews." },
+    ],
+  });
+
+  // ── GENAI & AI/ML PROJECTS ───────────────────────────────
+  const genaiIdeasAll = [
+    {
+      name: "RAG Q&A Over Your Own Documents",
+      why: "A staple of AI-engineer interviews. Shows chunking, embeddings, retrieval, and how you check that answers are grounded.",
+      stack: "Python + FastAPI + pgvector or FAISS + any LLM API",
+      examples: [
+        { label: "pgvector/pgvector", url: "https://github.com/pgvector/pgvector", note: "vector search inside Postgres" },
+        { label: "facebookresearch/faiss", url: "https://github.com/facebookresearch/faiss", note: "similarity search library" },
+        { label: "run-llama/llama_index", url: "https://github.com/run-llama/llama_index", note: "RAG framework" },
+        { label: "openai/openai-cookbook", url: "https://github.com/openai/openai-cookbook", note: "embedding and vector DB notebooks" },
+      ],
+    },
+    {
+      name: "GPT From Scratch (micrograd, minGPT, nanoGPT)",
+      why: "Shows you understand transformers and training loops. Useful for ML fundamentals questions and from-scratch ML coding.",
+      stack: "Python + PyTorch",
+      examples: [
+        { label: "karpathy/micrograd", url: "https://github.com/karpathy/micrograd", note: "tiny autograd engine" },
+        { label: "karpathy/minGPT", url: "https://github.com/karpathy/minGPT", note: "minimal GPT in PyTorch" },
+        { label: "karpathy/nanoGPT", url: "https://github.com/karpathy/nanoGPT", note: "train and fine-tune medium GPTs" },
+      ],
+    },
+    {
+      name: "Agentic RAG With Retrieval Grading",
+      why: "Adds query rewriting, relevance grading and a fallback when retrieval fails. A strong talking point for agent design and evals.",
+      stack: "Python + LangGraph + Chroma + FastAPI",
+      examples: [
+        { label: "myle30062004/langgraph-rag-agent", url: "https://github.com/myle30062004/langgraph-rag-agent", note: "community example: grading, grounding check, retries" },
+        { label: "mrkouchaki/rag-langgraph-agent", url: "https://github.com/mrkouchaki/rag-langgraph-agent", note: "community example: tool routing, FastAPI, vLLM" },
+        { label: "MohamedSaidSherif/LangGraph-Learning", url: "https://github.com/MohamedSaidSherif/LangGraph-Learning", note: "community example: agent patterns with local Ollama" },
+      ],
+    },
+    {
+      name: "Serve an LLM and Benchmark It",
+      why: "Run a small open model behind an API, measure latency and throughput, then add batching or caching. Maps to serving and cost questions in AI system design.",
+      stack: "llama.cpp or vLLM + FastAPI + a load-test script",
+      examples: [
+        { label: "vllm-project/vllm", url: "https://github.com/vllm-project/vllm", note: "high-throughput LLM serving engine" },
+        { label: "ggml-org/llama.cpp", url: "https://github.com/ggml-org/llama.cpp", note: "LLM inference in C/C++ with a server" },
+      ],
+    },
+  ];
+  // Beginners start with two projects; stronger profiles and professionals get all four.
+  const genaiIdeas = dsaReady || isPro ? genaiIdeasAll : genaiIdeasAll.slice(0, 2);
+
+  phases.push({
+    id: phases.length + 1, title: "GenAI & AI/ML Projects", icon: "🧠",
+    priority: readiness.level === "START" || readiness.level === "BUILDING" ? "LOW" : "MEDIUM",
+    duration: "3–4 weeks per project, after DSA basics",
+    steps: [
+      { text: "Scope check: a standard SWE loop does not need all of this. Learn the basics, build one project well, and go deeper only if you are aiming at an AI team or an AI-heavy product.", tag: "SCOPE" },
+      { text: "LLM APIs: call a hosted model, stream responses, get structured JSON output, handle retries and rate limits, and track token cost per request.", tag: "LLM" },
+      { text: "RAG basics: chunking, embeddings, vector search, and how you would measure whether retrieval is finding the right text.", tag: "RAG" },
+      { text: "Prompt engineering: system prompts, few-shot examples, and testing prompts against a fixed set of cases instead of by feel.", tag: "PROMPTS" },
+      { text: "Using AI to code: this is the skill the AI-assisted round tests. Build one project below with an assistant, then explain every line you kept.", tag: "AI CODING" },
+      { text: "Responsible AI use: know what happens when the model is wrong. Say how you would catch bad answers (evals, grounding checks, human review) and what data you would never send to a model.", tag: "RESPONSIBLE" },
+      { text: "AI system design: work out tokens and cost early, and say how you would notice wrong answers. Prompts candidates report: an AI chatbot, document Q&A with RAG, an AI coding agent, a voice assistant.", tag: "AI DESIGN" },
+      { text: "Loops for AI-engineer roles are reported to cover ML and LLM fundamentals, applied ML, LLM and RAG engineering, coding, AI system design and behavioral. Microsoft AI-engineer loops are reported to add from-scratch ML coding and a project deep dive.", tag: "LOOP" },
+    ],
+    projectsLabel: "SUGGESTED AI/ML PROJECTS + GITHUB EXAMPLES",
+    projectIdeas: genaiIdeas,
+  });
+
   // ── JOB STRATEGY ─────────────────────────────────────────
   const jobSteps = [];
   if (!isPro) {
@@ -279,14 +381,30 @@ function downloadPDF(data, result) {
             <span class="step-text">${s.text}</span>
           </div>
         `).join("")}
+        ${ph.aiRoundMatrix ? `
+          <div class="projects-section">
+            <div class="projects-label">${ph.aiRoundLabel}</div>
+            ${ph.aiRoundMatrix.map(m => `
+              <div class="project-card">
+                <div class="project-name">${m.company} <span class="step-tag">${m.status}</span></div>
+                <div class="project-why">${m.detail}</div>
+              </div>
+            `).join("")}
+          </div>
+        ` : ""}
         ${ph.projectIdeas ? `
           <div class="projects-section">
-            <div class="projects-label">SUGGESTED PROJECTS</div>
+            <div class="projects-label">${ph.projectsLabel || "SUGGESTED PROJECTS"}</div>
             ${ph.projectIdeas.map(p => `
               <div class="project-card">
                 <div class="project-name">${p.name}</div>
                 <div class="project-why">${p.why}</div>
                 <div class="project-stack">Stack: ${p.stack}</div>
+                ${p.examples ? `
+                  <div class="project-examples">
+                    ${p.examples.map(ex => `<div><a href="${ex.url}">${ex.label}</a> · ${ex.note}</div>`).join("")}
+                  </div>
+                ` : ""}
               </div>
             `).join("")}
           </div>
@@ -354,6 +472,8 @@ function downloadPDF(data, result) {
   .project-name { font-weight: 700; font-size: 11px; color: #1a1a2e; }
   .project-why { font-size: 10px; color: #666; margin-top: 2px; }
   .project-stack { font-size: 10px; color: #7c6dfa; margin-top: 3px; font-family: monospace; }
+  .project-examples { margin-top: 5px; font-size: 10px; color: #666; line-height: 1.5; }
+  .project-examples a { color: #7c6dfa; font-weight: 700; text-decoration: none; font-family: monospace; }
 
   /* Footer */
   .footer { border-top: 1px solid #e0dcff; margin-top: 24px; padding-top: 14px; text-align: center; font-size: 11px; color: #888; }
@@ -450,6 +570,11 @@ const TAG_COLORS = {
   WHY:"#c3a6ff",INTERN:"#ffd6a5",TIMELINE:"#00e5a0",
   NETWORK:"#9d8dff",SMART:"#f5c518",APPLY:"#00e5a0",BRIDGE:"#ff8c42",
   VOLUME:"#ff4757",PLATFORM:"#9d8dff",ITERATE:"#00e5a0",
+  SEQUENCE:"#ff8c42",FORMAT:"#00c2ff",ASK:"#f5c518",METHOD:"#9d8dff",VERIFY:"#00e5a0",
+  NARRATE:"#c3a6ff",EDGE:"#00e5a0",NOTE:"#636380",SCOPE:"#f5c518",LLM:"#00c2ff",
+  RAG:"#a8e6cf",PROMPTS:"#c3a6ff","AI CODING":"#9d8dff",RESPONSIBLE:"#ffd6a5",
+  "AI DESIGN":"#ff8c42",LOOP:"#00c2ff",
+  "AI-ASSISTED ROUND":"#00e5a0",PILOT:"#f5c518","SOME TEAMS":"#f5c518","NO AI":"#ff4757",
 };
 
 function Tag({ label }) {
@@ -502,15 +627,42 @@ function PhaseCard({ phase, index }) {
               <span style={{fontSize:"12px",color:"#bbbbd0",lineHeight:1.55}}>{s.text}</span>
             </div>
           ))}
+          {phase.aiRoundMatrix && (
+            <div style={{marginTop:"6px"}}>
+              <div style={{fontSize:"10px",color:C.muted,letterSpacing:"0.12em",marginBottom:"8px",fontFamily:"'JetBrains Mono',monospace"}}>{phase.aiRoundLabel}</div>
+              <div style={{display:"flex",flexDirection:"column",gap:"7px"}}>
+                {phase.aiRoundMatrix.map((m,i) => (
+                  <div key={i} style={{background:"#0a0a15",border:`1px solid ${C.border}`,borderRadius:"7px",padding:"9px 13px"}}>
+                    <div style={{display:"flex",alignItems:"center",gap:"8px",flexWrap:"wrap"}}>
+                      <span style={{fontWeight:700,fontSize:"12px",color:C.text}}>{m.company}</span>
+                      <Tag label={m.status} />
+                    </div>
+                    <div style={{fontSize:"11px",color:C.muted,marginTop:"4px",lineHeight:1.55}}>{m.detail}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
           {phase.projectIdeas && (
             <div style={{marginTop:"6px"}}>
-              <div style={{fontSize:"10px",color:C.muted,letterSpacing:"0.12em",marginBottom:"8px",fontFamily:"'JetBrains Mono',monospace"}}>SUGGESTED SWE PROJECTS</div>
+              <div style={{fontSize:"10px",color:C.muted,letterSpacing:"0.12em",marginBottom:"8px",fontFamily:"'JetBrains Mono',monospace"}}>{phase.projectsLabel || "SUGGESTED SWE PROJECTS"}</div>
               <div style={{display:"flex",flexDirection:"column",gap:"7px"}}>
                 {phase.projectIdeas.map((p,i) => (
                   <div key={i} style={{background:"#0a0a15",border:`1px solid ${C.border}`,borderRadius:"7px",padding:"9px 13px"}}>
                     <div style={{fontWeight:700,fontSize:"12px",color:C.text}}>{p.name}</div>
                     <div style={{fontSize:"11px",color:C.muted,marginTop:"2px"}}>{p.why}</div>
                     <div style={{fontSize:"10px",color:C.accent,marginTop:"3px",fontFamily:"'JetBrains Mono',monospace"}}>Stack: {p.stack}</div>
+                    {p.examples && (
+                      <div style={{marginTop:"6px",display:"flex",flexDirection:"column",gap:"3px"}}>
+                        <div style={{fontSize:"9px",color:C.muted,letterSpacing:"0.1em",fontFamily:"'JetBrains Mono',monospace"}}>GITHUB EXAMPLES</div>
+                        {p.examples.map((ex,j) => (
+                          <div key={j} style={{fontSize:"11px",lineHeight:1.5}}>
+                            <a href={ex.url} target="_blank" rel="noopener noreferrer" style={{color:C.accent,fontWeight:600,textDecoration:"none",fontFamily:"'JetBrains Mono',monospace"}}>{ex.label}</a>
+                            <span style={{color:C.muted}}> · {ex.note}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>
